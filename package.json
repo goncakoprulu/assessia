@@ -1,0 +1,1 @@
+{"name":"assessia","version":"1.0.0","private":true,"type":"module","description":"A rubric-driven, local-first assessment workspace for educators.","scripts":{"test":"node --test tests/*.test.mjs","start":"node scripts/serve.mjs"},"engines":{"node":">=20"}}
