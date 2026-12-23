@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newAssessment,newCriterion,newStudent,summarize,setScore,validateWorkspace,exportCSV,seedWorkspace} from '../dist/assets/model.js';
+import {loadWorkspace,saveWorkspace,backupFile} from '../dist/assets/storage.js';
+const make=()=>newAssessment('Example',[newCriterion('Code',60),newCriterion('Presentation',40)],['Demo learner']);
+test('unscored is distinct from zero',()=>{const a=make(),s=a.students[0];assert.deepEqual(summarize(a,s),{total:0,max:100,count:0,complete:false,percent:0});setScore(a,s,a.criteria[0].id,'0');assert.equal(summarize(a,s).count,1)});
+test('total and normalized percentage',()=>{const a=make(),s=a.students[0];setScore(a,s,a.criteria[0].id,'55.5');setScore(a,s,a.criteria[1].id,'32');assert.deepEqual(summarize(a,s),{total:87.5,max:100,count:2,complete:true,percent:87.5})});
+test('clearing a score reopens evaluation',()=>{const a=make(),s=a.students[0];setScore(a,s,a.criteria[0].id,60);setScore(a,s,a.criteria[1].id,40);setScore(a,s,a.criteria[0].id,'');assert.equal(summarize(a,s).complete,false)});
+test('rejects scores outside range or unsupported decimals',()=>{const a=make(),s=a.students[0];for(const v of ['-1','60.01','abc','12.234'])assert.throws(()=>setScore(a,s,a.criteria[0].id,v));assert.deepEqual(s.scores,{})});
+test('workspace validates and preserves synthetic demo',()=>{const w=seedWorkspace();assert.equal(validateWorkspace(w),w);assert.equal(w.assessments[0].students.length,10)});
+test('backup rejects unknown criterion and malformed payload',()=>{const w=seedWorkspace();w.assessments[0].students[0].scores.nonexistent=3;assert.throws(()=>validateWorkspace(w));assert.throws(()=>validateWorkspace({version:2}))});
+test('CSV uses blank scores and prevents spreadsheet formula injection',()=>{const a=make();a.students.push(newStudent('=1+1'));const csv=exportCSV(a);assert.match(csv,/"'\=1\+1"/);assert.match(csv,/"Demo learner","","","","100","Not started"/)});
+test('storage round trip',()=>{let data=null;const storage={getItem:()=>data,setItem:(_,v)=>data=v};const w=loadWorkspace(storage);saveWorkspace(w,storage);assert.deepEqual(loadWorkspace(storage),w)});
+test('backup blob is valid JSON',async()=>{const w=seedWorkspace();assert.deepEqual(JSON.parse(await backupFile(w).text()),w)});
