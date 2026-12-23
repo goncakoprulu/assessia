@@ -1,0 +1,6 @@
+node_modules/
+.env*
+.openai/
+coverage/
+.DS_Store
+*.log
